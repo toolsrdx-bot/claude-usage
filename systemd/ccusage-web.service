@@ -1,0 +1,12 @@
+[Unit]
+Description=Claude Usage Web Dashboard (ccusage)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.local/bin/ccusage-web.py
+Environment=CCUSAGE_PORT=8754
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
