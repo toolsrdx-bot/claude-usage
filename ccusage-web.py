@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Lightweight Claude usage web dashboard: official OAuth quota + ccusage history."""
-import json, subprocess, os, time, urllib.request
+import json, subprocess, os, time, urllib.request, sqlite3
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("CCUSAGE_PORT", "8754"))
 CREDS = os.path.expanduser("~/.claude/.credentials.json")
+HERMES_DB = os.path.expanduser("~/.hermes/state.db")
 _cache = {"t": 0, "data": None}
 _qcache = {"t": 0, "data": None, "good": None}
 CACHE_TTL = 60    # ccusage history cache
@@ -118,6 +119,32 @@ def gather():
     return data
 
 
+def hermes():
+    """Whisky (Hermes) usage from its own session DB, read-only. Days are UTC."""
+    q = """select {group} count(distinct session_id) sessions, sum(api_call_count) calls,
+             sum(input_tokens+output_tokens+cache_read_tokens+cache_write_tokens) tokens,
+             sum(estimated_cost_usd) cost
+           from session_model_usage where last_seen >= ? {tail}"""
+    try:
+        db = sqlite3.connect(f"file:{HERMES_DB}?mode=ro", uri=True, timeout=5)
+        db.row_factory = sqlite3.Row
+        try:
+            now = time.time()
+            since = {"today": now - now % 86400, "week": now - 7 * 86400, "all": 0}
+            pro = "and billing_provider like 'claude-subscription%'"
+            periods = {k: dict(db.execute(q.format(group="", tail=pro), (v,)).fetchone())
+                       for k, v in since.items()}
+            routes = [dict(r) for r in db.execute(q.format(
+                group="model, billing_provider provider, max(last_seen) last,",
+                tail="group by model, billing_provider order by last desc"),
+                (now - 14 * 86400,))]
+        finally:
+            db.close()
+        return {"ok": True, "periods": periods, "routes": routes}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
 PAGE = """<!doctype html><html><head><meta charset=utf-8>
 <title>Claude Usage</title><meta name=viewport content="width=device-width,initial-scale=1">
 <style>
@@ -165,6 +192,9 @@ td.date{color:var(--acc)}.models{color:var(--mut);font-size:11px}
   <div id=happy class=happy></div>
   <div id=quota></div>
 </div>
+<h2 style="font-size:13px;color:var(--mut);margin:24px 0 8px">🥃 WHISKY (Hermes) — on Claude Pro</h2>
+<div class=cards id=hcards style="margin-bottom:12px"></div>
+<table id=htbl><thead><tr><th>Model · last 14 days</th><th>Route</th><th>Calls</th><th>Total Tok</th><th>Est. cost</th><th>Last used (your time)</th></tr></thead><tbody></tbody></table>
 <h2 style="font-size:13px;color:var(--mut);margin:24px 0 8px">📊 HISTORY (ccusage)</h2>
 <div class=cards id=cards></div>
 <h2 style="font-size:14px;color:var(--mut);margin:8px 0">📅 Weekly</h2>
@@ -211,6 +241,24 @@ async function load(){
  const tb=document.querySelector('#tbl tbody');tb.innerHTML='';
  d.daily.slice().reverse().forEach(r=>tb.insertAdjacentHTML('beforeend',row(r.date||'',r)));
 }
+async function loadHermes(){
+ const box=document.getElementById('hcards'),tb=document.querySelector('#htbl tbody');
+ const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+ try{
+  const h=await (await fetch('/api/hermes')).json();
+  if(!h.ok){box.innerHTML=`<div class=card><div class="s red">Hermes data unavailable: ${esc(h.error)}</div></div>`;tb.innerHTML='';return;}
+  box.innerHTML=[['today','Today (UTC)'],['week','Last 7 days'],['all','All recorded']].map(([k,label])=>{
+   const p=h.periods[k];
+   return `<div class=card><div class=k>${label}</div><div class="v acc">${fmt(p.tokens||0)} tok</div>
+    <div class=s>${p.calls||0} calls · ${p.sessions||0} sessions · ~${usd(p.cost||0)} at API rates</div></div>`;}).join('');
+  tb.innerHTML=h.routes.map(r=>{
+   const isPro=(r.provider||'').startsWith('claude-subscription');
+   const route=isPro?'<span class=grn>Claude Pro</span>':`<span class=org>${esc(r.provider||'unknown')}</span>`;
+   return `<tr><td class=date>${esc(r.model)}</td><td>${route}</td><td>${r.calls}</td><td>${fmt(r.tokens)}</td>
+    <td>${usd(r.cost||0)}</td><td class=pct>${new Date(r.last*1000).toLocaleString('en-GB')}</td></tr>`;}).join('');
+ }catch(e){}
+}
+loadHermes();setInterval(loadHermes,60000);
 function fmtReset(iso){
  if(!iso)return{rel:'\u2014',abs:''};
  const d=new Date(iso),now=new Date();
@@ -280,6 +328,9 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/api/quota"):
             body = json.dumps(quota(force="force" in self.path)).encode()
+            self.send_response(200); self.send_header("Content-Type", "application/json")
+        elif self.path.startswith("/api/hermes"):
+            body = json.dumps(hermes()).encode()
             self.send_response(200); self.send_header("Content-Type", "application/json")
         elif self.path.startswith("/api/data"):
             body = json.dumps(gather()).encode()
