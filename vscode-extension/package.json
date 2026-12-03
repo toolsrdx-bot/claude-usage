@@ -1,0 +1,55 @@
+{
+  "name": "claude-usage",
+  "displayName": "Claude Usage",
+  "publisher": "local",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onView:claudeUsage.view"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "claudeUsage",
+          "title": "Claude Usage",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "claudeUsage": [
+        {
+          "type": "webview",
+          "id": "claudeUsage.view",
+          "name": "Dashboard"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "claudeUsage.open",
+        "title": "Claude Usage: Open Dashboard",
+        "icon": "$(graph)"
+      },
+      {
+        "command": "claudeUsage.refresh",
+        "title": "Claude Usage: Refresh",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "claudeUsage.refresh",
+          "when": "activeWebviewPanelId == claudeUsage.panel",
+          "group": "navigation"
+        }
+      ]
+    }
+  }
+}

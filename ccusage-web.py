@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("CCUSAGE_PORT", "8754"))
+HOST = os.environ.get("CCUSAGE_HOST", "0.0.0.0")  # 127.0.0.1 = this machine only
 CREDS = os.path.expanduser("~/.claude/.credentials.json")
 HERMES_DB = os.path.expanduser("~/.hermes/state.db")
 _cache = {"t": 0, "data": None}
@@ -343,5 +344,5 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"ccusage web dashboard on :{PORT}")
-    ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()
+    print(f"ccusage web dashboard on {HOST}:{PORT}")
+    ThreadingHTTPServer((HOST, PORT), H).serve_forever()
