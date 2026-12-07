@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Lightweight Claude usage web dashboard: official OAuth quota + ccusage history."""
-import json, subprocess, os, time, urllib.request, sqlite3
+import json, subprocess, os, sys, time, urllib.request, sqlite3
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -15,13 +15,14 @@ QCACHE_TTL = 300  # official quota cache (endpoint rate-limits; poll gently)
 
 
 def load_creds():
-    # macOS Claude Code keeps the login in the Keychain instead of the credentials file
-    if os.path.exists(CREDS):
-        return json.load(open(CREDS))
-    out = subprocess.run(
-        ["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"],
-        capture_output=True, text=True, check=True).stdout
-    return json.loads(out)
+    # macOS Claude Code refreshes the login in the Keychain; a leftover credentials file there is stale
+    if sys.platform == "darwin":
+        r = subprocess.run(
+            ["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"],
+            capture_output=True, text=True)
+        if r.returncode == 0:
+            return json.loads(r.stdout)
+    return json.load(open(CREDS))
 
 
 def quota(force=False):
