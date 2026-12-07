@@ -11,11 +11,12 @@ Requires the `ccusage-web` service to be running.
 
 ## Install
 
+From the repo root, `./install.sh` does everything. For the extension alone:
+
 ```bash
-cd claude-usage/vscode-extension
-npx -y @vscode/vsce package --allow-missing-repository -o claude-usage.vsix
-code --install-extension claude-usage.vsix
+python3 vscode-extension/build_vsix.py
+code --install-extension vscode-extension/claude-usage-0.0.1.vsix --force
 ```
 
-Or copy this folder to `~/.vscode/extensions/local.claude-usage-0.0.1/` and
-run **Developer: Reload Window**.
+Copying this folder into `~/.vscode/extensions/` does **not** work on current VS Code,
+because the extension is never registered.

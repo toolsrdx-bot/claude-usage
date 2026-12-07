@@ -17,6 +17,21 @@ vscode-extension/        VS Code extension that embeds the dashboard in a tab
 Everything else reads from the dashboard service, so **start that first**; the CLI,
 statusline, and extension are all clients of it.
 
+## Quick install (Linux)
+
+```bash
+git clone https://github.com/toolsrdx-bot/claude-usage.git
+cd claude-usage
+./install.sh
+```
+
+Run it from a VS Code terminal, local or Remote-SSH, so `code` installs the extension
+into the VS Code you are using. It copies the scripts to `~/.local/bin`, enables the
+`ccusage-web` user service, and installs the extension. After a `git pull`, run it
+again to pick up changes. Then run **Developer: Reload Window**.
+
+The sections below cover each piece by hand.
+
 ---
 
 ## 1. Run the dashboard
@@ -88,29 +103,21 @@ Opens the dashboard as a tab inside VS Code, with an activity-bar icon, a status
 **Usage** button, and two commands: **Claude Usage: Open Dashboard** and
 **Claude Usage: Refresh**.
 
-Package and install it:
+Build a `.vsix` (Python only, no Node needed) and install it:
 
 ```bash
-cd vscode-extension
-npx -y @vscode/vsce package --allow-missing-repository -o claude-usage.vsix
-code --install-extension claude-usage.vsix
+python3 vscode-extension/build_vsix.py      # prints the .vsix path
+code --install-extension vscode-extension/claude-usage-0.0.1.vsix --force
 ```
 
-Packaging needs Node.js. To skip that, copy the folder straight into your extensions
-directory and reload the window instead:
+Without `code` on the PATH, use the Extensions view, then **...**, then
+**Install from VSIX...** in VS Code.
 
-```bash
-cp -r vscode-extension ~/.vscode/extensions/local.claude-usage-0.0.1
-```
+Do not just copy the folder into `~/.vscode/extensions`. Current VS Code only loads
+extensions listed in that directory's `extensions.json`, so a copied folder is silently
+ignored. `--install-extension` registers it.
 
 Then run **Developer: Reload Window** from the command palette.
-
-On Windows the extensions directory is `%USERPROFILE%\.vscode\extensions\`, so the
-equivalent is:
-
-```powershell
-Copy-Item -Recurse vscode-extension "$env:USERPROFILE\.vscode\extensions\local.claude-usage-0.0.1"
-```
 
 The extension points at `http://localhost:8754`. If you changed `CCUSAGE_PORT`, the
 dashboard URL in `extension.js` needs the same change.
@@ -121,7 +128,6 @@ dashboard URL in `extension.js` needs the same change.
 
 - Python 3 with the standard library only; the scripts import no third-party packages.
 - Claude Code installed locally, since usage data is read from its own files.
-- Node.js only if you want to package the extension as a `.vsix`.
 - The dashboard service running, for every other component.
 
 ## Notes
