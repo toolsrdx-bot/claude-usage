@@ -6,6 +6,11 @@ windows, with a terminal CLI, a statusline, and a VS Code extension in front of 
 Extracted from the `claude-usage/` directory of `infra-monitoring`, with its commit
 history intact.
 
+![The dashboard: quota windows, Happy Hour banner, Whisky routing table, and ccusage history](docs/dashboard.png)
+
+<sub>Sample data. Layout and styling are rendered from the real template in
+`ccusage-web.py`.</sub>
+
 ```
 ccusage-web.py           the dashboard web service (serves JSON + HTML on :8754)
 usage                    terminal CLI - quota and cost at a glance
