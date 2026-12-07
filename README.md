@@ -17,7 +17,7 @@ vscode-extension/        VS Code extension that embeds the dashboard in a tab
 Everything else reads from the dashboard service, so **start that first**; the CLI,
 statusline, and extension are all clients of it.
 
-## Quick install (Linux)
+## Quick install (Linux and macOS)
 
 ```bash
 git clone https://github.com/toolsrdx-bot/claude-usage.git
@@ -27,7 +27,8 @@ cd claude-usage
 
 Run it from a VS Code terminal, local or Remote-SSH, so `code` installs the extension
 into the VS Code you are using. It copies the scripts to `~/.local/bin`, enables the
-`ccusage-web` user service, and installs the extension. After a `git pull`, run it
+`ccusage-web` user service (systemd on Linux, a launchd agent on macOS), and installs
+the extension. After a `git pull`, run it
 again to pick up changes. Then run **Developer: Reload Window**.
 
 The sections below cover each piece by hand.
@@ -132,6 +133,21 @@ dashboard URL in `extension.js` needs the same change.
 
 ## Notes
 
-`systemd/` and the shell snippets above assume Linux. The Python scripts themselves
-are portable, so the dashboard and CLI run on Windows and macOS; only the service
-installation differs.
+### macOS
+
+- Claude Code on macOS keeps its login in the Keychain, not in
+  `~/.claude/.credentials.json`. The dashboard reads the Keychain item
+  `Claude Code-credentials` instead. The first time, macOS asks for permission.
+  Choose **Always Allow**.
+- The dashboard runs as the launchd agent `com.claude-usage.ccusage-web`, which starts
+  at login. Its log is `~/Library/Logs/ccusage-web.log`. To restart it:
+  `launchctl kickstart -k gui/$(id -u)/com.claude-usage.ccusage-web`.
+- The history section needs Node (`npx`). Install Node before running `install.sh`,
+  because the agent keeps the `PATH` of the shell that installed it.
+- If `code` is not on the PATH, the script uses the copy inside
+  `/Applications/Visual Studio Code.app`.
+
+### Windows
+
+The scripts run, but `install.sh` does not. Start `python3 ccusage-web.py` yourself, then
+build the `.vsix` and install it with **Install from VSIX...**.

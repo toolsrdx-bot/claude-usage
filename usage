@@ -33,7 +33,9 @@ def main():
         q = get("/api/quota")
     except Exception as e:
         print(f"{C['r']}dashboard not reachable on {BASE}{C['x']} ({e})")
-        print(f"{C['d']}start it: systemctl --user start ccusage-web.service{C['x']}")
+        start = ("launchctl kickstart gui/$(id -u)/com.claude-usage.ccusage-web"
+                 if sys.platform == "darwin" else "systemctl --user start ccusage-web.service")
+        print(f"{C['d']}start it: {start}{C['x']}")
         sys.exit(1)
 
     print(f"\n{C['c']}{C['b']}🤖 Claude Usage{C['x']}  {C['d']}({q.get('subscriptionType','')} plan){C['x']}")

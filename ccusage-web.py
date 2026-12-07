@@ -14,6 +14,16 @@ CACHE_TTL = 60    # ccusage history cache
 QCACHE_TTL = 300  # official quota cache (endpoint rate-limits; poll gently)
 
 
+def load_creds():
+    # macOS Claude Code keeps the login in the Keychain instead of the credentials file
+    if os.path.exists(CREDS):
+        return json.load(open(CREDS))
+    out = subprocess.run(
+        ["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"],
+        capture_output=True, text=True, check=True).stdout
+    return json.loads(out)
+
+
 def quota(force=False):
     """Fetch official plan quota from Anthropic's OAuth usage endpoint."""
     now = time.time()
@@ -29,7 +39,7 @@ def quota(force=False):
                 d = dict(_qcache["good"]); d["stale"] = True
                 return d
     try:
-        oauth = json.load(open(CREDS))["claudeAiOauth"]
+        oauth = load_creds()["claudeAiOauth"]
         token = oauth["accessToken"]
         req = urllib.request.Request(
             "https://api.anthropic.com/api/oauth/usage",
