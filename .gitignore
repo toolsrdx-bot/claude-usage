@@ -1,0 +1,16 @@
+# backups / runtime artifacts
+*.bak
+*.bak-*
+*.bak.*
+*.log
+*.output
+__pycache__/
+*.pyc
+
+# packaged VS Code extension
+*.vsix
+vscode-extension/node_modules/
+
+# local config
+secrets.env
+config.env
