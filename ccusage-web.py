@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Lightweight Claude usage web dashboard: official OAuth quota + ccusage history."""
-import json, subprocess, os, sys, time, urllib.request, sqlite3
+import json, re, subprocess, os, sys, time, urllib.request, sqlite3
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -15,13 +15,22 @@ QCACHE_TTL = 300  # official quota cache (endpoint rate-limits; poll gently)
 
 
 def load_creds():
-    # macOS Claude Code refreshes the login in the Keychain; a leftover credentials file there is stale
+    # macOS keeps logins in the Keychain, possibly several ("Claude Code-credentials",
+    # "Claude Code-credentials-<id>"); stale ones linger, so take the latest expiry
     if sys.platform == "darwin":
-        r = subprocess.run(
-            ["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"],
-            capture_output=True, text=True)
-        if r.returncode == 0:
-            return json.loads(r.stdout)
+        dump = subprocess.run(["security", "dump-keychain"], capture_output=True, text=True).stdout
+        names = set(re.findall(r'"svce"<blob>="(Claude Code-credentials[^"]*)"', dump))
+        found = []
+        for n in names:
+            r = subprocess.run(["security", "find-generic-password", "-s", n, "-w"],
+                               capture_output=True, text=True)
+            try:
+                c = json.loads(r.stdout)
+                found.append((c["claudeAiOauth"].get("expiresAt", 0), c))
+            except (ValueError, KeyError):
+                pass
+        if found:
+            return max(found, key=lambda x: x[0])[1]
     return json.load(open(CREDS))
 
 
